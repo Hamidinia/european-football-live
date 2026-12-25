@@ -1,22 +1,14 @@
-/* ==========================================================================
-   config.js — Editable application configuration
-   --------------------------------------------------------------------------
-   • WORKER_URL : Cloudflare Worker origin (no trailing slash). Leave empty or
-                  set DEMO_MODE=true to run entirely on built-in demo data.
-   • SEASON     : API-Football season year (2026 = season 2026/27).
-   • PLAYLIST   : Add real .mp3 URLs below (15–20s classical excerpts).
-                  Empty url => tasteful Web Audio synthesized fallback.
-   ========================================================================== */
 (function (global) {
   'use strict';
 
   const CONFIG = {
-    /* ---------- Data source ---------- */
-       WORKER_URL: 'https://hamidfootball.dh1847837.workers.dev',
-    DEMO_MODE: false,               // true: always demo | false: try Worker, fall back to demo automatically
+    WORKER_URL: 'https://hamidfootball.dh1847837.workers.dev',
+    DEMO_MODE: false,
     SEASON: 2026,
-    REFRESH_MS: 300000,             // 5 minutes polling interval (matches)
-    STANDINGS_REFRESH_MS: 1800000,  // 30 minutes standings refresh interval
+    REFRESH_MS: 300000,
+    STANDINGS_REFRESH_MS: 1800000,
+
+    LEAGUES: [
       {
         id: 'pl', apiId: 39, mark: 'PL', code: 'ENG',
         nameFa: 'لیگ برتر انگلیس', shortFa: 'لیگ برتر', nameEn: 'Premier League',
@@ -49,58 +41,27 @@
       }
     ],
 
-    /* ---------- Demo / UI limits ---------- */
     FORM_LENGTH: 5,
     MAX_EVENTS_RENDER: 40,
     SNOW: {
-      maxParticles: 90,       // capped automatically on small screens
+      maxParticles: 90,
       mobileParticles: 34,
-      speed: 18,              // pixels per second (gentle drift)
+      speed: 18,
       opacity: 0.72
     },
 
-    /* ---------- Audio ---------- */
     AUDIO: {
       defaultVolume: 0.55,
-      trackDuration: 18,      // fallback synthesized excerpt length in seconds (keep 15–20)
+      trackDuration: 18,
       fadeOutSeconds: 1.5,
       sfxVolume: 0.8
     },
 
-    /* ---------- Classical playlist (first live-click picks one, rotates) ----------
-       Replace url with a direct .mp3/.ogg link you own or that is licensed for
-       public use. If a URL fails to load, the synth fallback plays automatically.
-       `synth` values: 'ode' | 'turkish' | 'nachtmusik' | 'moonlight'
-    ------------------------------------------------------------------------- */
     PLAYLIST: [
-      {
-        title: 'Ode to Joy — Symphony No. 9',
-        composer: 'Ludwig van Beethoven',
-        url: '',
-        synth: 'ode',
-        duration: 18
-      },
-      {
-        title: 'Rondo alla Turca — Piano Sonata No. 11',
-        composer: 'Wolfgang Amadeus Mozart',
-        url: '',
-        synth: 'turkish',
-        duration: 17
-      },
-      {
-        title: 'Eine kleine Nachtmusik — Allegro',
-        composer: 'Wolfgang Amadeus Mozart',
-        url: '',
-        synth: 'nachtmusik',
-        duration: 18
-      },
-      {
-        title: 'Moonlight Sonata — Adagio sostenuto',
-        composer: 'Ludwig van Beethoven',
-        url: '',
-        synth: 'moonlight',
-        duration: 19
-      }
+      { title: 'Ode to Joy — Symphony No. 9', composer: 'Ludwig van Beethoven', url: '', synth: 'ode', duration: 18 },
+      { title: 'Rondo alla Turca — Piano Sonata No. 11', composer: 'Wolfgang Amadeus Mozart', url: '', synth: 'turkish', duration: 17 },
+      { title: 'Eine kleine Nachtmusik — Allegro', composer: 'Wolfgang Amadeus Mozart', url: '', synth: 'nachtmusik', duration: 18 },
+      { title: 'Moonlight Sonata — Adagio sostenuto', composer: 'Ludwig van Beethoven', url: '', synth: 'moonlight', duration: 19 }
     ]
   };
 
