@@ -622,62 +622,69 @@
     return { shots: trimmed, corners: corners };
   }
 
-  function normalizeDetails(raw, match) {
-    const payload = raw && (raw.events || raw.statistics || raw.response) ? (raw.events || raw.statistics ? raw : (raw.response || raw)) : (raw || {});
-    const events = normalizeApiEvents(payload.events || [], match);
-    const stats = normalizeApiStatistics(payload.statistics || payload.stats || [], match, events);
-    const rng = mulberry32(hashStr(match.id + '|approx-details-v2'));
+   function scheduleNext() {
+    clearTimeout(state.timerId);
+    if (!state.liveConfigured) return;
+    const fast = state.mode === 'live' && hasLiveMatch(state.snapshot);
+    const delay = fast ? Math.max(CONFIG.REFRESH_MS, 180000) : Math.max(CONFIG.REFRESH_MS * 2, 600000);
+    state.timerId = setTimeout(async function () {
+      if (!document.hidden) await refresh(false);
+      scheduleNext();
+    }, delay);
+  }
 
-    const providedShots = normalizeProvidedShots(payload.shots, match, rng);
-    const providedCorners = normalizeProvidedCorners(payload.corners, match, rng);
-    let shots = providedShots, corners = providedCorners;
+  async function refresh(manual) {
+    const isManual = manual === true;
+    if (state.refreshing) return;
 
-    if (!shots || !corners) {
-      const approx = buildApproxShotAndCorners(match, stats, events, rng);
-      if (!shots) shots = approx.shots;
-      if (!corners) corners = approx.corners;
+    if (!state.liveConfigured) {
+      if (isManual) {
+        state.snapshot = FT.DEMO.build(new Date());
+        state.lastUpdated = new Date();
+        state.error = null;
+        state.mode = 'demo';
+        emit();
+      }
+      return;
     }
 
-    return {
-      source: 'api',
-      approxCoordinates: !(providedShots && providedCorners),
-      shotsApprox: !providedShots,
-      cornersApprox: !providedCorners,
-      events: events,
-      stats: stats,
-      shots: shots,
-      corners: corners
-    };
-  }
+    state.refreshing = true;
+    if (isManual) emit();
 
-  function getMatchDetails(match) {
-    if (!match) return Promise.resolve(null);
-    if (match.isDemo) return Promise.resolve(FT.DEMO.getMatchDetails(match));
-    if (detailCache.has(match.id)) return Promise.resolve(detailCache.get(match.id));
-    if (match.status === 'upcoming') {
-      return Promise.resolve({ source: 'api', approxCoordinates: false, events: [], stats: null, shots: [], corners: [] });
-    }
-    return fetchJson(apiUrl('/api/fixture-details', { id: match.fixtureId || match.id, league: (leagueById(match.leagueId) || {}).apiId }), 14000)
-      .then(function (raw) {
-        const detail = normalizeDetails(raw, match);
-        detailCache.set(match.id, detail);
-        return detail;
-      });
-  }
+    const now = new Date();
+    const tz = userTimezone();
+    const needFull = isManual || state.mode !== 'live' || !state.snapshot || !state.snapshot.standingsLive;
 
-  /* --------------------------------------------------------------------------
-     Lazy form-match details for live mode.
-     API-Football standings only expose a "WWDLW" form string, so when a live
-     form badge is clicked we fetch that team's last fixtures + the selected
-     fixture's events, then hydrate the exact match for the popover.
-     -------------------------------------------------------------------------- */
-  function teamResultFromFixture(fx, teamApiId) {
-    const isHome = String(fx.home.apiId) === String(teamApiId);
-    const gf = fx.score ? fx.score[isHome ? 'home' : 'away'] : 0;
-    const ga = fx.score ? fx.score[isHome ? 'away' : 'home'] : 0;
-    return { isHome: isHome, gf: gf, ga: ga, result: gf > ga ? 'W' : gf < ga ? 'L' : 'D' };
-  }
+    try {
+      const todayPayload = await fetchJson(apiUrl('/api/fixtures', {
+        date: dayKeyLocal(now), timezone: tz, leagues: leagueParam(), season: CONFIG.SEASON
+      }));
+      const today = normalizeFixtureList(todayPayload, 'today');
 
+      let yesterday = state.snapshot ? state.snapshot.yesterday : [];
+      let standings = state.snapshot ? state.snapshot.standings : null;
+      let standingsLive = state.snapshot ? !!state.snapshot.standingsLive : false;
+
+      if (needFull) {
+        const yesterdayPayload = await fetchJson(apiUrl('/api/fixtures', {
+          date: dayKeyLocal(new Date(now.getTime() - DAY)), timezone: tz, leagues: leagueParam(), season: CONFIG.SEASON
+        }));
+        yesterday = normalizeFixtureList(yesterdayPayload, 'yesterday').filter(function (m) { return m.status === 'finished'; });
+
+        const nextStandings = {};
+        for (let i = 0; i < CONFIG.LEAGUES.length; i++) {
+          const l = CONFIG.LEAGUES[i];
+          const stPayload = await fetchJson(apiUrl('/api/standings', { league: l.apiId, season: CONFIG.SEASON }));
+          nextStandings[l.id] = normalizeStandings(stPayload, l.id);
+          if (i < CONFIG.LEAGUES.length - 1) await new Promise(function (r) { setTimeout(r, 350); });
+        }
+        if (CONFIG.LEAGUES.some(function (l) { return !nextStandings[l.id] || !nextStandings[l.id].length; })) {
+          throw new Error('پاسخ جدول لیگ‌ها از سرویس داده نامعتبر بود.');
+        }
+        standings = nextStandings;
+        standingsLive = true;
+        formDetailCache.clear();
+      }
   function getFormDetail(entry) {
     if (!entry) return Promise.reject(new Error('اطلاعات فرم نامعتبر است.'));
     if (!entry.pending) return Promise.resolve(entry);

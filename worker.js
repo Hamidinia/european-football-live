@@ -264,35 +264,37 @@ async function cachedJson(cacheRequest, ctx, ttl, loader) {
       ctx.waitUntil(cache.put(cacheRequest, stored));
     } catch (err) { /* ignore cache put errors */ }
   }
-  return text;
-}
-
-function envTtl(env, key, fallback) {
-  const n = Number(env && env[key]);
-  return isFinite(n) && n >= 0 ? n : fallback;
-}
-
-/* --------------------------------------------------------------------------
-   Route: /api/fixtures — all requested leagues for one calendar date
-   -------------------------------------------------------------------------- */
-async function handleFixtures(url, env, ctx, cors) {
+ async function handleFixtures(url, env, ctx, cors) {
   const date = parseDate(url.searchParams.get('date'), 'date');
   const season = parseSeason(url.searchParams.get('season'), env);
   const leagues = parseLeagueList(url.searchParams.get('leagues'), env);
   const timezone = parseTimezone(url.searchParams.get('timezone'));
-  const ttl = envTtl(env, 'FIXTURES_TTL', 20);
+  const ttl = envTtl(env, 'FIXTURES_TTL', 180);
 
   const cacheRequest = canonicalRequest(url, { date: date, leagues: leagues.join(','), season: season, timezone: timezone || '' });
   const text = await cachedJson(cacheRequest, ctx, ttl, async function () {
-    const parts = await Promise.all(leagues.map(function (leagueId) {
-      return footballFetch(env, 'fixtures', { date: date, league: leagueId, season: season, timezone: timezone });
-    }));
     const response = [];
-    parts.forEach(function (part) {
+    for (let i = 0; i < leagues.length; i++) {
+      const leagueId = leagues[i];
+      const part = await footballFetch(env, 'fixtures', { date: date, league: leagueId, season: season, timezone: timezone });
       if (part && Array.isArray(part.response)) response.push.apply(response, part.response);
-    });
+      if (i < leagues.length - 1) await new Promise(function (r) { setTimeout(r, 450); });
+    }
     return {
       get: 'fixtures',
+      parameters: { date: date, leagues: leagues, season: season, timezone: timezone || 'UTC' },
+      results: response.length,
+      response: response,
+      errors: []
+    };
+  });
+  return jsonText(text, 200, cors);
+}
+
+async function handleStandings(url, env, ctx, cors) {
+  const league = parseLeague(url.searchParams.get('league'));
+  const season = parseSeason(url.searchParams.get('season'), env);
+  const ttl = envTtl(env, 'STANDINGS_TTL', 1800);
       parameters: { date: date, leagues: leagues, season: season, timezone: timezone || 'UTC' },
       results: response.length,
       response: response,

@@ -12,14 +12,11 @@
 
   const CONFIG = {
     /* ---------- Data source ---------- */
-    WORKER_URL: 'https://hamidfootball.dh1847837.workers.dev',
-    DEMO_MODE: false,                // true: always demo | false: try Worker, fall back to demo automatically
+       WORKER_URL: 'https://hamidfootball.dh1847837.workers.dev',
+    DEMO_MODE: false,               // true: always demo | false: try Worker, fall back to demo automatically
     SEASON: 2026,
-    REFRESH_MS: 30000,              // live polling interval (matches)
-    STANDINGS_REFRESH_MS: 300000,   // standings refresh interval
-
-    /* ---------- Five major European leagues ---------- */
-    LEAGUES: [
+    REFRESH_MS: 300000,             // 5 minutes polling interval (matches)
+    STANDINGS_REFRESH_MS: 1800000,  // 30 minutes standings refresh interval
       {
         id: 'pl', apiId: 39, mark: 'PL', code: 'ENG',
         nameFa: 'لیگ برتر انگلیس', shortFa: 'لیگ برتر', nameEn: 'Premier League',
